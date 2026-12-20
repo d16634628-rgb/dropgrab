@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>DropGrid — Standoff 2 Cases</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #040a14;
+      --surface: #0a1628;
+      --surface-2: #0f223d;
+      --ice: #4be8ff;
+      --ice-2: #1aa3ff;
+      --ice-glow: rgba(75, 232, 255, 0.36);
+      --text: #eefaff;
+      --muted: #7aa3be;
+      --ok: #2ee6a6;
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(circle at 50% -8%, rgba(75, 232, 255, 0.22), transparent 52%),
+        radial-gradient(circle at 88% 28%, rgba(26, 163, 255, 0.14), transparent 44%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 104px;
+    }
+
+    /* Иконка бриллианта */
+    .gem {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      vertical-align: middle;
+    }
+    .gem svg {
+      width: 1em;
+      height: 1em;
+      flex: 0 0 auto;
+      filter: drop-shadow(0 0 7px rgba(75, 232, 255, 0.75));
+    }
+
+    .topbar {
+      position: sticky; top: 0; z-index: 20;
+      backdrop-filter: blur(16px);
+      background: rgba(4, 10, 20, 0.84);
+      border-bottom: 1px solid rgba(75, 232, 255, 0.18);
+      padding: 10px 14px;
+    }
+    .top-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .brand {
+      font-weight: 900; letter-spacing: 0.9px; font-size: 19px;
+      background: linear-gradient(90deg, #ffffff, var(--ice), var(--ice-2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      text-shadow: 0 0 22px rgba(75, 232, 255, 0.25);
+    }
+    .balance {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: linear-gradient(135deg, rgba(75,232,255,0.22), rgba(26,163,255,0.12));
+      border: 1px solid rgba(75, 232, 255, 0.55);
+      box-shadow: 0 0 20px rgba(75, 232, 255, 0.24), inset 0 0 12px rgba(75, 232, 255, 0.14);
+      padding: 6px 13px; border-radius: 999px; font-weight: 800; font-size: 14px;
+    }
+    .live-strip {
+      margin-top: 9px; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
+    }
+    .live-strip::-webkit-scrollbar { display: none; }
+    .live-pill {
+      flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px;
+      font-size: 11px; padding: 5px 11px; border-radius: 999px;
+      background: linear-gradient(180deg, rgba(16,34,61,0.95), rgba(9,20,37,0.95));
+      border: 1px solid rgba(75, 232, 255, 0.28);
+      color: var(--text); white-space: nowrap;
+      box-shadow: 0 0 12px rgba(75, 232, 255, 0.09);
+    }
+
+    .container { padding: 14px; max-width: 680px; margin: 0 auto; }
+    .filters { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: none; }
+    .filters::-webkit-scrollbar { display: none; }
+    .chip {
+      border: 1px solid rgba(75, 232, 255, 0.24); background: var(--surface);
+      color: var(--muted); padding: 7px 13px; border-radius: 999px; font-size: 12px;
+      font-weight: 700; cursor: pointer; white-space: nowrap;
+    }
+    .chip.active {
+      color: #03111d; background: linear-gradient(90deg, var(--ice), #a8f6ff);
+      border-color: var(--ice); box-shadow: 0 0 16px var(--ice-glow);
+    }
+    .search {
+      width: 100%; margin: 6px 0 12px; padding: 11px 14px; border-radius: 13px;
+      border: 1px solid rgba(75, 232, 255, 0.25); background: var(--surface);
+      color: var(--text); font-size: 14px; outline: none;
+    }
+    .search:focus { border-color: var(--ice); box-shadow: 0 0 14px rgba(75,232,255,0.2); }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 11px; }
+    .case-card {
+      position: relative; overflow: hidden;
+      background: linear-gradient(170deg, rgba(17,37,66,0.96), rgba(8,18,33,0.98));
+      border: 1px solid rgba(75, 232, 255, 0.25);
+      border-radius: var(--radius); padding: 11px; cursor: pointer;
+      transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease;
+    }
+    .case-card:active { transform: scale(0.97); }
+    .case-card:hover {
+      border-color: var(--ice);
+      box-shadow: 0 0 24px rgba(75, 232, 255, 0.22);
+    }
+    .case-art {
+      height: 86px; border-radius: 13px;
+      display: grid; place-items: center;
+      position: relative; overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.08);
+      margin-bottom: 9px;
+    }
+    .case-art svg { width: 72px; height: 72px; z-index: 2; }
+    .case-art .badge {
+      position: absolute; top: 7px; left: 7px; z-index: 3;
+      font-size: 9px; font-weight: 800; letter-spacing: 0.5px;
+      padding: 2px 7px; border-radius: 999px;
+      background: rgba(4, 10, 20, 0.72); color: var(--ice);
+      border: 1px solid rgba(75,232,255,0.42); backdrop-filter: blur(6px);
+    }
+    .tier-1 .case-art { background: radial-gradient(circle at 50% 45%, rgba(75,232,255,0.25), rgba(10,24,44,0.95) 75%); }
+    .tier-2 .case-art { background: radial-gradient(circle at 50% 45%, rgba(46,230,166,0.24), rgba(10,28,45,0.95) 75%); }
+    .tier-3 .case-art { background: radial-gradient(circle at 50% 45%, rgba(139,124,255,0.28), rgba(15,20,52,0.95) 75%); }
+    .tier-4 .case-art { background: radial-gradient(circle at 50% 45%, rgba(255,184,77,0.3), rgba(32,19,44,0.96) 75%); }
+
+    .case-title { font-weight: 700; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .case-price { margin-top: 4px; font-weight: 800; color: var(--ice); font-size: 13px; display: flex; align-items: center; gap: 4px; }
+
+    .btn {
+      width: 100%; border: 0; border-radius: 14px; padding: 12px 14px;
+      font-weight: 800; font-size: 14px; cursor: pointer;
+      background: linear-gradient(90deg, var(--ice-2), var(--ice));
+      color: #03101c; box-shadow: 0 0 22px rgba(75, 232, 255, 0.34);
+    }
+    .btn.secondary {
+      background: var(--surface-2); color: var(--text);
+      border: 1px solid rgba(75, 232, 255, 0.3); box-shadow: none;
+    }
+
+    .panel {
+      background: linear-gradient(180deg, rgba(13,28,50,0.94), rgba(8,18,33,0.96));
+      border: 1px solid rgba(75, 232, 255, 0.24);
+      border-radius: var(--radius); padding: 14px; margin-bottom: 12px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.28);
+    }
+    .roulette-wrap {
+      position: relative; overflow: hidden; border-radius: 14px;
+      border: 1px solid rgba(75, 232, 255, 0.42); background: #050f1d; height: 98px;
+      margin: 10px 0;
+    }
+    .roulette-track { display: flex; height: 100%; align-items: center; transition: transform 3.3s cubic-bezier(0.12, 0.85, 0.18, 1); }
+    .roulette-track.fast { transition-duration: 0.85s; }
+    .roulette-item {
+      flex: 0 0 114px; height: 78px; margin: 0 5px; border-radius: 12px;
+      background: var(--surface-2); border: 1px solid rgba(75,232,255,0.24);
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+      font-size: 11px; text-align: center; padding: 6px; gap: 3px;
+    }
+    .pointer {
+      position: absolute; top: 0; bottom: 0; left: 50%; width: 2px;
+      background: var(--ice); box-shadow: 0 0 14px var(--ice); z-index: 3; transform: translateX(-50%);
+    }
+    .mult-row { display: flex; gap: 6px; margin: 10px 0; }
+    .mult-btn {
+      flex: 1; padding: 8px 0; border-radius: 10px; border: 1px solid rgba(75,232,255,0.25);
+      background: var(--surface-2); color: var(--text); font-weight: 700; cursor: pointer;
+    }
+    .mult-btn.active { background: linear-gradient(90deg, var(--ice-2), var(--ice)); color: #03101c; border-color: var(--ice); }
+
+    .ring-wrap { display: flex; justify-content: center; margin: 14px 0; }
+    .ring {
+      width: 198px; height: 198px; border-radius: 50%;
+      background: conic-gradient(var(--ice) 0 var(--deg, 120deg), rgba(75,232,255,0.12) var(--deg, 120deg) 360deg);
+      display: grid; place-items: center; padding: 14px;
+      box-shadow: 0 0 34px rgba(75, 232, 255, 0.24);
+      transition: transform 2.1s cubic-bezier(0.18, 0.88, 0.22, 1);
+    }
+    .ring-inner {
+      width: 100%; height: 100%; border-radius: 50%; background: var(--bg);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    }
+    .days-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin: 10px 0; }
+    .day-box {
+      background: var(--surface-2); border: 1px solid rgba(75,232,255,0.2);
+      border-radius: 10px; padding: 8px 3px; text-align: center; font-size: 10px;
+    }
+    .day-box.done { border-color: var(--ok); color: var(--ok); }
+    .day-box.now { border-color: var(--ice); box-shadow: 0 0 14px var(--ice-glow); }
+
+    .inv-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .inv-item {
+      background: var(--surface-2); border: 1px solid rgba(75,232,255,0.22);
+      border-radius: 12px; padding: 10px; font-size: 12px;
+    }
+    .inv-actions { display: flex; gap: 5px; margin-top: 8px; flex-wrap: wrap; }
+    .mini-btn {
+      flex: 1; padding: 6px; font-size: 11px; font-weight: 700; border-radius: 8px;
+      border: 1px solid rgba(75,232,255,0.3); background: var(--surface); color: var(--text); cursor: pointer;
+    }
+
+    /* Парящая капсула меню как на скрине */
+    .nav-capsule {
+      position: fixed; left: 12px; right: 12px; bottom: 14px; z-index: 30;
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
+      padding: 6px; border-radius: 999px;
+      background: linear-gradient(180deg, rgba(12,27,49,0.92), rgba(6,15,29,0.96));
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(75, 232, 255, 0.55);
+      box-shadow:
+        0 10px 36px rgba(0, 0, 0, 0.65),
+        0 0 28px rgba(75, 232, 255, 0.28),
+        inset 0 0 14px rgba(75, 232, 255, 0.14);
+    }
+    .nav-btn {
+      border: 0; background: transparent; color: var(--muted);
+      padding: 10px 4px; border-radius: 999px; font-size: 12px; font-weight: 800; cursor: pointer;
+      transition: all .18s ease;
+    }
+    .nav-btn.active {
+      color: #03111d;
+      background: linear-gradient(90deg, var(--ice), #b2f8ff);
+      box-shadow: 0 0 18px rgba(75, 232, 255, 0.65);
+    }
+    .hidden { display: none; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .toast {
+      position: fixed; top: 82px; left: 50%; transform: translateX(-50%); z-index: 50;
+      background: #0b223c; border: 1px solid var(--ice); color: var(--text);
+      padding: 9px 16px; border-radius: 999px; font-size: 13px; font-weight: 700;
+      box-shadow: 0 0 24px var(--ice-glow);
+    }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute;visibility:hidden;">
+    <defs>
+      <linearGradient id="gemGrad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#ffffff" />
+        <stop offset="35%" stop-color="#4be8ff" />
+        <stop offset="100%" stop-color="#147dff" />
+      </linearGradient>
+    </defs>
+  </svg>
+
+  <header class="topbar">
+    <div class="top-row">
+      <div class="brand">DROPGRID</div>
+      <div class="balance" id="balanceView">50</div>
+    </div>
+    <div class="live-strip" id="liveStrip"></div>
+  </header>
+
+  <main class="container">
+    <section id="tab-cases">
+      <div id="casesCatalog">
+        <div class="filters" id="tierFilters"></div>
+        <input class="search" id="caseSearch" placeholder="Поиск кейса: Rookie Grid, Butterfly Vault..." />
+        <div class="grid-2" id="casesGrid"></div>
+      </div>
+
+      <div id="caseModal" class="hidden">
+        <button class="btn secondary" id="backToCases" style="margin-bottom:10px;">← Назад к 40 кейсам</button>
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <div id="modalCaseArt" style="width:46px;height:46px;"></div>
+              <strong id="activeCaseName">Case</strong>
+            </div>
+            <span class="badge" id="activeCaseBadge" style="position:static;">СТАРТ</span>
+          </div>
+          <div class="roulette-wrap">
+            <div class="pointer"></div>
+            <div class="roulette-track" id="rouletteTrack"></div>
+          </div>
+          <div class="mult-row" id="multRow">
+            <button class="mult-btn active" data-m="1">×1</button>
+            <button class="mult-btn" data-m="2">×2</button>
+            <button class="mult-btn" data-m="3">×3</button>
+            <button class="mult-btn" data-m="4">×4</button>
+            <button class="mult-btn" data-m="5">×5</button>
+          </div>
+          <label class="muted" style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+            <input type="checkbox" id="fastSpin" /> Быстрое открытие
+          </label>
+          <button class="btn" id="openCaseBtn">Открыть</button>
+        </div>
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <strong>Дроп-лист</strong>
+            <button class="mini-btn" style="flex:0 0 auto;" id="toggleAllSkins">Показать все &gt;</button>
+          </div>
+          <div class="inv-grid" id="skinsList"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-upgrade" class="hidden">
+      <div class="panel">
+        <strong>Апгрейдер</strong>
+        <div class="ring-wrap">
+          <div class="ring" id="upgRing" style="--deg:120deg;">
+            <div class="ring-inner">
+              <div class="muted">ШАНС</div>
+              <div id="upgChance" style="font-size:26px;font-weight:800;color:var(--ice);">33.3%</div>
+              <button class="btn" id="upgBtn" style="padding:8px 18px;font-size:12px;">АПГРЕЙД</button>
+            </div>
+          </div>
+        </div>
+        <div class="mult-row">
+          <button class="mult-btn active" data-um="1.5">×1.5</button>
+          <button class="mult-btn" data-um="2">×2</button>
+          <button class="mult-btn" data-um="5">×5</button>
+          <button class="mult-btn" data-um="10">×10</button>
+        </div>
+        <label class="muted" style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+          <input type="checkbox" id="upgFast" /> Быстрая анимация
+        </label>
+        <div class="grid-2">
+          <div class="panel" style="margin:0;">
+            <div class="muted">Мой предмет</div>
+            <div id="upgFromName" style="font-weight:700;margin-top:4px;">Не выбран</div>
+            <div id="upgFromPrice" class="case-price">0</div>
+          </div>
+          <div class="panel" style="margin:0;">
+            <div class="muted">Улучшение</div>
+            <div id="upgToName" style="font-weight:700;margin-top:4px;">AKR | Ice Surge</div>
+            <div id="upgToPrice" class="case-price">0</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-free" class="hidden">
+      <div class="panel">
+        <strong>Ежедневный вход (цикл 7 дней)</strong>
+        <p class="muted">День 7 выдаёт бонусный кейс за 50, затем цикл сбрасывается на 1-й день.</p>
+        <div class="days-grid" id="daysGrid"></div>
+        <button class="btn" id="claimDayBtn">Забрать награду дня</button>
+      </div>
+      <div class="panel">
+        <strong>Реферальная ссылка (+5 за заход)</strong>
+        <p class="muted" id="refLinkText">https://t.me/DropGridBot?start=ref_guest</p>
+        <div style="display:flex;gap:8px;">
+          <button class="btn secondary" id="copyRefBtn">Копировать</button>
+          <button class="btn" id="simRefBtn">Тест: +1 друг (+5)</button>
+        </div>
+      </div>
+      <div class="panel">
+        <strong>Промокод</strong>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <input class="search" id="promoInput" style="margin:0;" placeholder="Введите промокод (например, ICE5)" />
+          <button class="btn" style="width:auto;" id="promoBtn">OK</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-profile" class="hidden">
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <strong id="profileName">Игрок</strong>
+            <div class="muted" id="profileId">ID: guest</div>
+          </div>
+          <span class="badge" id="refCountBadge" style="position:static;">Друзей: 0</span>
+        </div>
+        <div class="grid-2" style="margin-top:12px;">
+          <div class="inv-item"><div class="muted">Открыто кейсов</div><strong id="statCases" style="font-size:18px;">0</strong></div>
+          <div class="inv-item"><div class="muted">Успешных апгрейдов</div><strong id="statUpg" style="font-size:18px;">0</strong></div>
+        </div>
+      </div>
+      <div class="panel">
+        <strong>Вывод скина (Standoff 2)</strong>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <input class="search" id="so2IdInput" style="margin:0;" placeholder="Ваш ID в Standoff 2" />
+          <button class="btn secondary" style="width:auto;" id="supportBtn">Поддержка</button>
+        </div>
+      </div>
+      <div class="panel">
+        <strong>Инвентарь</strong>
+        <div class="inv-grid" id="inventoryGrid" style="margin-top:10px;"></div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="nav-capsule">
+    <button class="nav-btn" data-tab="free">Халява</button>
+    <button class="nav-btn active" data-tab="cases">Кейсы</button>
+    <button class="nav-btn" data-tab="upgrade">Апгрейдер</button>
+    <button class="nav-btn" data-tab="profile">Профиль</button>
+  </nav>
+
+  <div class="toast hidden" id="toast"></div>
+
+  <script>
+    const tg = window.Telegram?.WebApp;
+    if (tg) { tg.ready(); tg.expand(); }
+
+    const GEM_SVG = `<svg viewBox="0 0 24 24" fill="none"><polygon points="12,2 21,9 12,22 3,9" fill="url(#gemGrad)"/><polygon points="12,2 16,9 12,22 8,9" fill="#ffffff" fill-opacity="0.35"/><line x1="3" y1="9" x2="21" y2="9" stroke="#e9fcff" stroke-opacity="0.85" stroke-width="1.2"/></svg>`;
+    const gem = (v) => `<span class="gem">${v}${GEM_SVG}</span>`;
+
+    const TIER_COLORS = {
+      1: ["#4be8ff", "#157cff"],
+      2: ["#2ee6a6", "#1098c9"],
+      3: ["#a78bff", "#4c5bff"],
+      4: ["#ffd166", "#ff6b6b"]
+    };
+
+    function caseArtSVG(tier, id) {
+      const [c1, c2] = TIER_COLORS[tier] || TIER_COLORS[1];
+      const tilt = (id % 2 === 0) ? -4 : 4;
+      return `<svg viewBox="0 0 96 96" style="transform:rotate(${tilt}deg);filter:drop-shadow(0 6px 14px ${c1}55)">
+        <defs><linearGradient id="cg${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs>
+        <polygon points="48,12 82,30 48,48 14,30" fill="url(#cg${id})" opacity="0.92"/>
+        <polygon points="14,30 48,48 48,84 14,66" fill="#0b1d36" stroke="${c1}" stroke-width="2"/>
+        <polygon points="82,30 48,48 48,84 82,66" fill="#132d52" stroke="${c2}" stroke-width="2"/>
+        <polygon points="48,38 56,45 48,54 40,45" fill="#ffffff" opacity="0.9"/>
+      </svg>`;
+    }
+
+    const CASES_40 = [
+      ["Rookie Grid","СТАРТ",2,1],["Street Echo","FARM",3,1],["Origin Lite","СТАРТ",4,1],["Night Patrol","FARM",5,1],["Pulse Zero","КРИО",7,1],
+      ["Sector 09","FARM",8,1],["Furious Draft","СТАРТ",10,1],["Signal Box","КРИО",12,1],["Rival Spark","РИСК",14,1],["Dusty Vault","FARM",15,1],
+      ["Empire Core","ХИТ",20,2],["Cyber Trace","КРИО",24,2],["Mirage Ops","ХИТ",28,2],["Sharp Edge","КРИО",32,2],["Scorpion Drop","FARM",36,2],
+      ["Neon Breach","ХИТ",42,2],["Phantom Line","РИСК",48,2],["Grid Runner","КРИО",54,2],["Strike Pack","ХИТ",60,2],["Outpost X","ТОП",65,2],
+      ["Syndicate Case","РИСК",75,3],["Overclock","БУСТ",90,3],["Vortex Pass","РИСК",105,3],["Dark Relay","БУСТ",120,3],["Prism Assault","КРИО",135,3],
+      ["Zero Hour","РИСК",155,3],["Vector Pro","БУСТ",175,3],["Apex Crate","ХИТ",190,3],["Hyperion","БУСТ",205,3],["Titanium Lab","ТОП",220,3],
+      ["Blade Protocol","ТОП",280,4],["Glove Division","VIP",360,4],["Sapphire Crown","АРКАНА",460,4],["Shadow Dynasty","VIP",580,4],["Butterfly Vault","АРКАНА",720,4],
+      ["Obsidian Ops","VIP",880,4],["Crimson Glitch","РИСК",1050,4],["Quantum Edge","ТОП",1220,4],["Diamond Legacy","АРКАНА",1380,4],["DropGrid Prime","VIP",1500,4]
+    ].map(([name, badge, price, tier], i) => ({ id: i + 1, name, badge, price, tier }));
+
+    const DAY_REWARDS = [
+      { day: 1, text: "+2", diamonds: 2 },
+      { day: 2, text: "+3", diamonds: 3 },
+      { day: 3, text: "+4", diamonds: 4 },
+      { day: 4, text: "+6", diamonds: 6 },
+      { day: 5, text: "+8", diamonds: 8 },
+      { day: 6, text: "+12", diamonds: 12 },
+      { day: 7, text: "Кейс 50", bonusCase50: true }
+    ];
+
+    const SKIN_POOL = [
+      ["G22 | Frostbite", 2], ["USP | Cryo Line", 4], ["AKR | Ice Surge", 14], ["M4 | Glacial", 26],
+      ["AWM | Polar Core", 58], ["Karambit | Cobalt", 190], ["M9 | Glacier", 420], ["Butterfly | Cryo Prime", 1100]
+    ];
+
+    const state = JSON.parse(localStorage.getItem("dropgrid_v2") || "null") || {
+      balance: 50, casesOpened: 0, upgradesWon: 0, refs: 0, streakDay: 1, lastClaim: 0, usedPromos: [],
+      inventory: [
+        { uid: "init-1", name: "USP | Cryo Line", price: 4 },
+        { uid: "init-2", name: "AKR | Ice Surge", price: 14 }
+      ]
+    };
+
+    let activeTier = "all", activeCase = null, caseMult = 1, upgMult = 1.5;
+    let upgSelectedUid = state.inventory[0]?.uid || null, showAllSkins = false;
+
+    const save = () => localStorage.setItem("dropgrid_v2", JSON.stringify(state));
+    const toast = (msg) => {
+      const el = document.getElementById("toast");
+      el.textContent = msg; el.classList.remove("hidden");
+      clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.add("hidden"), 2100);
+    };
+    const pushLive = (html) => {
+      const strip = document.getElementById("liveStrip");
+      const pill = document.createElement("div");
+      pill.className = "live-pill"; pill.innerHTML = html;
+      strip.prepend(pill);
+      if (strip.children.length > 14) strip.lastElementChild.remove();
+    };
+
+    const getCaseSkins = (c) => {
+      const base = Math.max(1, Math.round(c.price * 0.25));
+      return [
+        { name: `${c.name} Common`, price: Math.max(1, Math.round(base * 0.6)), chance: 48 },
+        { name: `${c.name} Rare`, price: Math.max(2, Math.round(base * 1.3)), chance: 28 },
+        { name: `${c.name} Epic`, price: Math.max(5, Math.round(c.price * 0.9)), chance: 15 },
+        { name: `${c.name} Legendary`, price: Math.round(c.price * 2.1), chance: 7 },
+        { name: `${c.name} Arcane`, price: Math.round(c.price * 4.5), chance: 2 }
+      ];
+    };
+
+    function renderHeader() {
+      document.getElementById("balanceView").innerHTML = gem(state.balance);
+      const u = tg?.initDataUnsafe?.user;
+      document.getElementById("profileName").textContent = u?.first_name || "Игрок";
+      document.getElementById("profileId").textContent = `ID: ${u?.id || "guest"}`;
+      document.getElementById("refLinkText").textContent = `https://t.me/DropGridBot?start=ref_${u?.id || "guest"}`;
+      document.getElementById("refCountBadge").textContent = `Друзей: ${state.refs}`;
+      document.getElementById("statCases").textContent = state.casesOpened;
+      document.getElementById("statUpg").textContent = state.upgradesWon;
+    }
+
+    function renderFilters() {
+      const filters = [["all","Все (40)"],["1","Тир 1"],["2","Тир 2"],["3","Тир 3"],["4","Тир 4"]];
+      const el = document.getElementById("tierFilters");
+      el.innerHTML = filters.map(([k, label]) => `<button class="chip ${activeTier === k ? "active" : ""}" data-tier="${k}">${label}</button>`).join("");
+      el.querySelectorAll(".chip").forEach(b => b.onclick = () => { activeTier = b.dataset.tier; renderFilters(); renderCases(); });
+    }
+
+    function renderCases() {
+      const q = document.getElementById("caseSearch").value.trim().toLowerCase();
+      const list = CASES_40.filter(c =>
+        (activeTier === "all" || String(c.tier) === activeTier) &&
+        (!q || c.name.toLowerCase().includes(q) || c.badge.toLowerCase().includes(q))
+      );
+      document.getElementById("casesGrid").innerHTML = list.map(c => `
+        <div class="case-card tier-${c.tier}" data-id="${c.id}">
+          <div class="case-art">
+            <span class="badge">${c.badge}</span>
+            ${caseArtSVG(c.tier, c.id)}
+          </div>
+          <div class="case-title">${c.id}. ${c.name}</div>
+          <div class="case-price">${gem(c.price)}</div>
+        </div>
+      `).join("");
+      document.querySelectorAll(".case-card").forEach(el => el.onclick = () => openCaseModal(+el.dataset.id));
+    }
+
+    function openCaseModal(id) {
+      activeCase = CASES_40.find(c => c.id === id);
+      if (!activeCase) return;
+      document.getElementById("casesCatalog").classList.add("hidden");
+      document.getElementById("caseModal").classList.remove("hidden");
+      document.getElementById("activeCaseName").textContent = activeCase.name;
+      document.getElementById("activeCaseBadge").textContent = activeCase.badge;
+      document.getElementById("modalCaseArt").innerHTML = caseArtSVG(activeCase.tier, activeCase.id);
+      updateOpenBtn();
+      renderSkinsList();
+      buildRoulette(getCaseSkins(activeCase)[0]);
+    }
+
+    const updateOpenBtn = () => {
+      if (!activeCase) return;
+      document.getElementById("openCaseBtn").innerHTML = `Открыть за ${gem(activeCase.price * caseMult)}`;
+    };
+
+    function renderSkinsList() {
+      const skins = getCaseSkins(activeCase);
+      const visible = showAllSkins ? skins : skins.slice(0, 4);
+      document.getElementById("skinsList").innerHTML = visible.map(s => `
+        <div class="inv-item"><strong>${s.name}</strong><div class="muted">${s.chance}% • ${gem(s.price)}</div></div>
+      `).join("");
+    }
+
+    function buildRoulette(winner) {
+      const pool = getCaseSkins(activeCase);
+      const track = document.getElementById("rouletteTrack");
+      track.classList.toggle("fast", document.getElementById("fastSpin").checked);
+      track.style.transition = "none"; track.style.transform = "translateX(0px)";
+      const items = Array.from({ length: 24 }, (_, i) => i === 19 ? winner : pool[i % pool.length]);
+      track.innerHTML = items.map(it => `<div class="roulette-item"><strong>${it.name.split("|")[1] || it.name}</strong><span class="muted">${gem(it.price)}</span></div>`).join("");
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        track.style.transition = "";
+        const offset = 19 * 124 - (track.parentElement.clientWidth / 2 - 57);
+        track.style.transform = `translateX(-${Math.max(0, offset)}px)`;
+      }));
+    }
+
+    const rollFromSkins = (skins) => {
+      const r = Math.random() * 100; let acc = 0;
+      for (const s of skins) { acc += s.chance; if (r <= acc) return s; }
+      return skins[0];
+    };
+
+    document.getElementById("openCaseBtn").onclick = () => {
+      if (!activeCase) return;
+      const total = activeCase.price * caseMult;
+      if (state.balance < total) return toast("Не хватает кристаллов");
+      state.balance -= total; state.casesOpened += caseMult;
+      const skins = getCaseSkins(activeCase); let lastWon = null;
+      for (let i = 0; i < caseMult; i++) {
+        const won = rollFromSkins(skins); lastWon = won;
+        state.inventory.unshift({ uid: `${Date.now()}-${i}`, name: won.name, price: won.price });
+        pushLive(`${GEM_SVG} ${won.name} (${won.price})`);
+      }
+      if (!upgSelectedUid && state.inventory[0]) upgSelectedUid = state.inventory[0].uid;
+      save(); renderHeader(); renderInventory(); renderUpgrade();
+      buildRoulette(lastWon); toast(`Выбито: ${lastWon.name}`);
+      tg?.sendData?.(JSON.stringify({ event: "open_case", case_id: activeCase.id, mult: caseMult, item: lastWon }));
+    };
+
+    function renderUpgrade() {
+      const item = state.inventory.find(x => x.uid === upgSelectedUid) || state.inventory[0] || null;
+      const fromPrice = item ? item.price : 0;
+      const toPrice = Math.max(1, Math.round(fromPrice * upgMult));
+      const chance = Math.min(85, Math.max(5, Number((100 / upgMult).toFixed(1))));
+      document.getElementById("upgFromName").textContent = item ? item.name : "Нет скина";
+      document.getElementById("upgFromPrice").innerHTML = gem(fromPrice);
+      document.getElementById("upgToName").textContent = `${item ? item.name.split("|")[0] : "AKR"} | Ice ×${upgMult}`;
+      document.getElementById("upgToPrice").innerHTML = gem(toPrice);
+      document.getElementById("upgChance").textContent = `${chance}%`;
+      document.getElementById("upgRing").style.setProperty("--deg", `${(chance / 100) * 360}deg`);
+    }
+
+    document.getElementById("upgBtn").onclick = () => {
+      const idx = state.inventory.findIndex(x => x.uid === upgSelectedUid);
+      if (idx === -1) return toast("Выберите скин в Профиле");
+      const item = state.inventory[idx];
+      const chance = Math.min(85, Math.max(5, 100 / upgMult));
+      const fast = document.getElementById("upgFast").checked;
+      const ring = document.getElementById("upgRing");
+      ring.style.transitionDuration = fast ? "0.4s" : "1.6s";
+      ring.style.transform = `rotate(${720 + Math.floor(Math.random() * 360)}deg)`;
+      setTimeout(() => {
+        state.inventory.splice(idx, 1);
+        if ((Math.random() * 100) < chance) {
+          const upgraded = { uid: `${Date.now()}`, name: `${item.name.split("|")[0].trim()} | Cryo Pro`, price: Math.max(1, Math.round(item.price * upgMult)) };
+          state.inventory.unshift(upgraded); upgSelectedUid = upgraded.uid; state.upgradesWon += 1;
+          pushLive(`⚡ Апгрейд ×${upgMult}: ${upgraded.name}`); toast(`Успех! ${upgraded.name}`);
+        } else {
+          upgSelectedUid = state.inventory[0]?.uid || null; toast("Апгрейд не прошёл");
+        }
+        save(); renderHeader(); renderInventory(); renderUpgrade();
+      }, fast ? 420 : 1620);
+    };
+
+    const renderFree = () => {
+      document.getElementById("daysGrid").innerHTML = DAY_REWARDS.map(d => {
+        const cls = d.day < state.streakDay ? "done" : (d.day === state.streakDay ? "now" : "");
+        return `<div class="day-box ${cls}"><div>Д${d.day}</div><strong>${d.text}</strong></div>`;
+      }).join("");
+    };
+
+    document.getElementById("claimDayBtn").onclick = () => {
+      const now = Date.now();
+      if (now - state.lastClaim < 86400000 && state.lastClaim !== 0) return toast("Бонус уже получен сегодня");
+      const reward = DAY_REWARDS[state.streakDay - 1];
+      if (reward.bonusCase50) {
+        const b = SKIN_POOL[Math.floor(Math.random() * SKIN_POOL.length)];
+        state.inventory.unshift({ uid: `${Date.now()}`, name: `Bonus 50: ${b[0]}`, price: 50 });
+        state.streakDay = 1; toast("День 7: бонусный кейс за 50!");
+      } else {
+        state.balance += reward.diamonds; state.streakDay += 1; toast(`Получено ${reward.text}`);
+      }
+      state.lastClaim = now; save(); renderHeader(); renderFree(); renderInventory();
+    };
+
+    document.getElementById("copyRefBtn").onclick = () => { navigator.clipboard?.writeText(document.getElementById("refLinkText").textContent); toast("Ссылка скопирована"); };
+    document.getElementById("simRefBtn").onclick = () => { state.refs += 1; state.balance += 5; save(); renderHeader(); toast("+5 за приглашённого друга"); };
+    document.getElementById("promoBtn").onclick = () => {
+      const code = document.getElementById("promoInput").value.trim().toUpperCase();
+      if (!code) return;
+      if (state.usedPromos.includes(code)) return toast("Промокод уже активирован");
+      state.usedPromos.push(code); state.balance += 5; save(); renderHeader(); toast(`Промокод ${code}: +5`);
+    };
+
+    function renderInventory() {
+      const grid = document.getElementById("inventoryGrid");
+      if (!state.inventory.length) { grid.innerHTML = `<div class="muted">Инвентарь пуст — откройте кейс.</div>`; return; }
+      grid.innerHTML = state.inventory.map(it => `
+        <div class="inv-item">
+          <strong>${it.name}</strong>
+          <div class="case-price">${gem(it.price)}</div>
+          <div class="inv-actions">
+            <button class="mini-btn" onclick="sellItem('${it.uid}')">Продать</button>
+            <button class="mini-btn" onclick="toUpgrade('${it.uid}')">В апгрейд</button>
+            <button class="mini-btn" onclick="withdrawItem('${it.uid}')">Вывести</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    window.sellItem = (uid) => {
+      const i = state.inventory.findIndex(x => x.uid === uid); if (i === -1) return;
+      const [item] = state.inventory.splice(i, 1); state.balance += item.price;
+      if (upgSelectedUid === uid) upgSelectedUid = state.inventory[0]?.uid || null;
+      save(); renderHeader(); renderInventory(); renderUpgrade(); toast(`Продано за ${item.price}`);
+    };
+    window.toUpgrade = (uid) => { upgSelectedUid = uid; renderUpgrade(); switchTab("upgrade"); };
+    window.withdrawItem = (uid) => {
+      const so2Id = document.getElementById("so2IdInput").value.trim();
+      if (!so2Id) return toast("Укажите ID в Standoff 2");
+      const i = state.inventory.findIndex(x => x.uid === uid); if (i === -1) return;
+      const [item] = state.inventory.splice(i, 1); save(); renderInventory(); renderUpgrade();
+      tg?.sendData?.(JSON.stringify({ event: "withdraw", so2_id: so2Id, item }));
+      toast(`Заявка на вывод ${item.name} отправлена`);
+    };
+
+    document.getElementById("supportBtn").onclick = () => toast("Менеджер поддержки: @DropGridSupport");
+    document.getElementById("backToCases").onclick = () => { document.getElementById("caseModal").classList.add("hidden"); document.getElementById("casesCatalog").classList.remove("hidden"); };
+    document.getElementById("toggleAllSkins").onclick = () => { showAllSkins = !showAllSkins; renderSkinsList(); };
+    document.getElementById("caseSearch").oninput = renderCases;
+
+    document.querySelectorAll("#multRow .mult-btn").forEach(b => b.onclick = () => {
+      document.querySelectorAll("#multRow .mult-btn").forEach(x => x.classList.remove("active"));
+      b.classList.add("active"); caseMult = +b.dataset.m; updateOpenBtn();
+    });
+    document.querySelectorAll("[data-um]").forEach(b => b.onclick = () => {
+      document.querySelectorAll("[data-um]").forEach(x => x.classList.remove("active"));
+      b.classList.add("active"); upgMult = +b.dataset.um; renderUpgrade();
+    });
+
+    function switchTab(tab) {
+      document.querySelectorAll("main > section").forEach(s => s.classList.add("hidden"));
+      document.getElementById(`tab-${tab}`).classList.remove("hidden");
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+    }
+    document.querySelectorAll(".nav-btn").forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+
+    pushLive(`${GEM_SVG} Butterfly Vault (720)`);
+    pushLive(`⚡ Апгрейд ×2.4`);
+    renderHeader(); renderFilters(); renderCases(); renderFree(); renderInventory(); renderUpgrade();
+  </script>
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>DropGrid — Standoff 2 Cases</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #050b14;
+      --surface: #0b1626;
+      --surface-2: #102036;
+      --ice: #4be8ff;
+      --ice-2: #1aa3ff;
+      --ice-glow: rgba(75, 232, 255, 0.35);
+      --text: #eaf8ff;
+      --muted: #7da3bd;
+      --ok: #2ee6a6;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(circle at 50% -10%, rgba(75, 232, 255, 0.2), transparent 55%),
+        radial-gradient(circle at 90% 25%, rgba(26, 163, 255, 0.14), transparent 45%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 98px;
+    }
+    .topbar {
+      position: sticky; top: 0; z-index: 20;
+      backdrop-filter: blur(14px);
+      background: rgba(5, 11, 20, 0.85);
+      border-bottom: 1px solid rgba(75, 232, 255, 0.18);
+      padding: 10px 14px;
+    }
+    .top-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .brand {
+      font-weight: 800; letter-spacing: 0.7px; font-size: 18px;
+      background: linear-gradient(90deg, #ffffff, var(--ice), var(--ice-2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .balance {
+      background: linear-gradient(135deg, rgba(75,232,255,0.2), rgba(26,163,255,0.12));
+      border: 1px solid rgba(75, 232, 255, 0.48);
+      box-shadow: 0 0 18px rgba(75, 232, 255, 0.18);
+      padding: 6px 12px; border-radius: 999px; font-weight: 700; font-size: 14px;
+    }
